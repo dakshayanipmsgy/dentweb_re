@@ -10,6 +10,7 @@ const assert=require('node:assert/strict');
    await page.goto('http://127.0.0.1:8765/solar-solutions/');
    await page.locator('#headline-result strong').waitFor();
    await page.locator('#experience').scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('#experience img[alt="Government of Jharkhand logo"]').count(),1);
    await page.locator('#experience img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
    assert(await page.locator('img').evaluateAll(imgs=>imgs.every(i=>i.complete&&i.naturalWidth>0)));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
