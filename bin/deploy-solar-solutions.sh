@@ -18,7 +18,8 @@ solar-solutions/logos/jreda.png
 solar-solutions/logos/dwsd.png
 solar-solutions/logos/jjm.png
 solar-solutions/logos/jbvnl.png
-solar-solutions/logos/pmsg.png'
+solar-solutions/logos/pmsg.png
+solar-solutions/logos/jharkhand.webp'
 for dir in solar-solutions solar-solutions/logos; do
     [ ! -L "$release_target/$dir" ] || { echo "Deployment refused: symlink $dir" >&2; exit 1; }
     [ ! -e "$release_target/$dir" ] || [ -d "$release_target/$dir" ]
