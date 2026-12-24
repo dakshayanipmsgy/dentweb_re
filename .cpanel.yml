@@ -5,3 +5,5 @@ deployment:
     # Only customer portal/document files are released; live data and local marketing
     # edits remain untouched. Expand the whitelist only after reconciling those edits.
     - /bin/sh bin/deploy-customer-portal.sh
+    # Release only the new solar solutions landing-page files; never sync the whole web root.
+    - /bin/sh bin/deploy-solar-solutions.sh
