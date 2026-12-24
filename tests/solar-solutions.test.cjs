@@ -1,16 +1,38 @@
-const assert=require('node:assert/strict'), {calculate}=require('../solar-solutions/model.js');
-const x={bill:25000,tariff:8,fixed:0,units:0,yieldDay:4.5,roof:0,daytime:75,exportRate:0,load:10,hours:4,dgDays:26,liters:4,diesel:95,replace:80,solarCost:32000,batteryCost:15000,areaPerKw:90,dod:80,eff:90,autonomy:1,om:1,loan:70,interest:10,years:5};
-let a=calculate(x,'ongrid'), b=calculate(x,'hybrid'), c=calculate(x,'offgrid');
-assert.equal(a.gridKwh,3125);assert.equal(a.battery,0);assert.equal(a.avoidedFuel,0);assert.equal(a.credit,0);assert.equal(b.dgBill,39520);assert.equal(b.avoidedFuel,31616);assert.ok(Math.abs(b.battery-44.44444444444)<.01);assert.ok(c.unmet>=0);assert.ok(c.exported===0);
+const assert=require('node:assert/strict'),{calculate,fuelRate,RATES}=require('../solar-solutions/model.js');
+const x={bill:25000,tariff:8,fixed:0,units:0,yieldDay:4.5,roof:0,daytime:75,exportRate:0,load:10,hours:4,dgDays:26,liters:4,diesel:95,replace:80,batteryCost:15000,areaPerKw:90,dod:80,eff:90,autonomy:1,om:1,loan:70,interest:10,years:5};
+const approx=(a,b,tol=.001)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b);
+assert.deepEqual(RATES,{ongrid:35,hybrid:55,offgrid:50});
+approx(fuelRate(60,75),11.1);approx(fuelRate(60,50),7.8);approx(fuelRate(60,100),14.7);assert.equal(fuelRate(0,75),0);
+let a=calculate(x,'ongrid'),b=calculate(x,'hybrid'),c=calculate(x,'offgrid');
+assert.equal(a.gridKwh,3125);assert.equal(a.battery,0);assert.equal(a.avoidedFuel,0);assert.equal(a.credit,0);assert.equal(b.dgBill,39520);approx(b.avoidedFuel,31616);approx(b.battery,44.4444444444);assert.ok(c.unmet>=0);assert.ok(c.exported===0);
 assert.ok(calculate({...x,roof:90},'offgrid').unmet>0);
 assert.equal(calculate({...x,roof:90},'ongrid').kw,1);
 assert.equal(calculate({...x,units:500},'ongrid').gridKwh,500);
+assert.equal(calculate({...x,sizeMode:'manual',manualKw:10},'ongrid').gross,350000);
+assert.equal(calculate({...x,sizeMode:'manual',manualKw:10,ongridRate:40},'ongrid').gross,400000);
+assert.equal(calculate({...x,sizeMode:'manual',manualKw:10,roof:450},'ongrid').kw,5);
+assert.ok(calculate({...x,offset:25},'ongrid').kw<a.kw);
+let hy=calculate({...x,sizeMode:'manual',manualKw:10,batteryMode:'manual',manualBattery:10},'hybrid');
+assert.equal(hy.gross,550000);
+assert.equal(calculate({...x,sizeMode:'manual',manualKw:10,batteryMode:'manual',manualBattery:20},'hybrid').gross,700000);
+assert.equal(calculate({...x,sizeMode:'manual',manualKw:10,batteryMode:'manual',manualBattery:10,includedStorage:0},'hybrid').gross,700000);
+assert.ok(calculate({...x,batteryMode:'manual',manualBattery:0},'hybrid').avoidedFuel===0);
+assert.ok(calculate({...x,batteryMode:'manual',manualBattery:5},'hybrid').avoidedFuel< b.avoidedFuel);
+let dg=calculate({...x,dgKva:60,dgLoadPct:75,powerFactor:.8,liters:0,hours:4,dgDays:26},'hybrid');
+approx(dg.load,36);approx(dg.liters,11.1);approx(dg.dgBill,11.1*4*26*95);
+let custom=calculate({...x,dgExpense:30000},'hybrid');approx(custom.dgBill,30000);approx(custom.avoidedFuel,24000);assert.equal(calculate({...x,dgExpense:30000,load:0},'hybrid').avoidedFuel,0);
 let z=calculate({...x,bill:0,load:0,liters:0},'hybrid');assert.equal(z.gross,0);assert.equal(z.payback,null);
-let no=calculate({...x,loan:0},'ongrid');assert.equal(no.emi,0);
+assert.equal(calculate({...x,loan:0},'ongrid').emi,0);
 let free=calculate({...x,interest:0,loan:100,years:5},'ongrid');assert.equal(free.emi,free.gross/60);
-for(const mode of ['ongrid','hybrid','offgrid'])for(let i=0;i<1000;i++){let r=calculate({...x,roof:i%2?i*7:0,daytime:i%101,replace:i%101,exportRate:i%9,load:i%20},mode);assert.ok(Number.isFinite(r.annualNet));assert.ok(r.direct+r.solarBackup/.9+r.solarNight/.9+r.exported<=r.generation+.00001);assert.ok(r.avoidedFuel<=r.dgBill+.001);assert.ok(r.unmet>=0)}
-console.log('Passed 3,000 energy-balance cases and targeted financial assertions.',{a:a.annualNet,b:b.annualNet,c:c.annualNet});
-
-
-const custom=calculate({...x,dgExpense:30000},'hybrid');assert.equal(custom.dgBill,30000);assert.equal(custom.avoidedFuel,24000);assert.equal(calculate({...x,dgExpense:30000},'ongrid').avoidedFuel,0);assert.equal(calculate({...x,dgExpense:30000,load:0},'hybrid').avoidedFuel,0);
-console.log("Passed direct monthly diesel expense checks.");
+const flat=calculate({...x,degradation:0,tariffGrowth:0,dieselGrowth:0,omGrowth:0,batteryReplacement:0,inverterReplacement:0},'hybrid');
+approx(flat.projection.without,25*12*(flat.baseGrid+flat.dgBill));
+approx(flat.projection.net,25*flat.annualNet-flat.gross);
+approx(flat.projection.without-flat.projection.withSolar,flat.projection.net);
+assert.ok(calculate({...x,batteryYears:10,batteryReplacement:15000},'hybrid').projection.totalReplacements>0);
+assert.ok(calculate({...x,degradation:0,tariffGrowth:5},'ongrid').projection.without>a.projection.without);
+assert.ok(calculate({...x,degradation:1},'ongrid').projection.net<calculate({...x,degradation:0},'ongrid').projection.net);
+for(const mode of ['ongrid','hybrid','offgrid'])for(let i=0;i<1000;i++){
+ const r=calculate({...x,roof:i%2?i*7:0,daytime:i%101,replace:i%101,offset:i%101,exportRate:i%9,load:i%20,batteryMode:i%3===0?'manual':'auto',manualBattery:i%100,dgKva:i%5?0:i%200,dgLoadPct:i%101},mode);
+ assert.ok(Number.isFinite(r.annualNet));assert.ok(r.direct+r.solarBackup/.9+r.solarNight/.9+r.exported<=r.generation+.00001);assert.ok(r.avoidedFuel<=r.dgBill+.001);assert.ok(r.unmet>=0);assert.ok(r.dgDisplaced<=r.dgKwh+.001);assert.ok(r.solarBackup+r.solarNight<=r.battery*.8*.9*(365/12)+.001);assert.ok(Number.isFinite(r.projection.net));approx(r.projection.without-r.projection.withSolar,r.projection.net);assert.equal(r.projection.annual.length,26);
+}
+console.log('Passed 3,000 energy and lifetime scenarios, plus pricing, fuel rate, battery limits, manual sizing, escalation, degradation, replacement and financing assertions.');
