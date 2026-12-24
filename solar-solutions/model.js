@@ -5,7 +5,7 @@ function calculate(x,mode){
  const bill=clamp(x.bill,0,1e9), tariff=clamp(x.tariff,.1,100), fixed=clamp(x.fixed,0,bill), gridKwh=x.units>0?clamp(x.units,0,1e8):(bill-fixed)/tariff;
  const yieldDay=clamp(x.yieldDay,1,8), days=365/12, exportRate=clamp(x.exportRate,0,tariff), daytime=clamp(x.daytime,0,100)/100, solarCost=clamp(x.solarCost,0,1e7), batteryCost=clamp(x.batteryCost,0,1e7), roof=clamp(x.roof,0,1e8), areaPerKw=clamp(x.areaPerKw,40,200);
  const load=clamp(x.load,0,10000), hrs=clamp(x.hours,0,24), dgDays=clamp(x.dgDays,0,days), liters=clamp(x.liters,0,1000), diesel=clamp(x.diesel,0,300), fraction=clamp(x.replace,0,100)/100, dod=clamp(x.dod,10,100)/100, eff=clamp(x.eff,50,100)/100, autonomy=clamp(x.autonomy,1,5);
- const backupDaily=load*hrs, dgKwh=backupDaily*dgDays, dgBill=liters*diesel*hrs*dgDays, effectiveDG=dgKwh>0?dgBill:0, backupTarget=dgKwh*fraction;
+ const backupDaily=load*hrs, dgKwh=backupDaily*dgDays, dgBill=x.dgExpense>0?clamp(x.dgExpense,0,1e9):liters*diesel*hrs*dgDays, effectiveDG=dgKwh>0?dgBill:0, backupTarget=dgKwh*fraction;
  const off=mode==='offgrid', hybrid=mode==='hybrid', storage=off||hybrid;
  const directNeed=gridKwh*daytime, nightNeed=off?gridKwh-directNeed:0;
  // Hybrid targets selected generator load; off-grid targets the whole illustrative load, including existing generator energy.

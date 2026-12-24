@@ -1,0 +1,29 @@
+name: Solar solutions QA
+on:
+  pull_request:
+    paths:
+      - 'solar-solutions/**'
+      - 'tests/solar-solutions*'
+      - '.github/workflows/solar-solutions-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/solar-solutions.test.cjs
+      - name: Install browser QA dependencies outside site
+        run: |
+          npm install --prefix "$RUNNER_TEMP/solar-qa" playwright@1.51.1
+          "$RUNNER_TEMP/solar-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Responsive browser smoke tests
+        run: |
+          python3 -m http.server 8765 > /tmp/solar-qa-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for retry in $(seq 1 10); do curl -fsS http://127.0.0.1:8765/solar-solutions/ >/dev/null && break; sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/solar-qa/node_modules" node tests/solar-solutions-browser.cjs
